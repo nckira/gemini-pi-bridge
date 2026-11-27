@@ -1,0 +1,19 @@
+{
+  "name": "gemini-pi-bridge",
+  "version": "0.1.0",
+  "description": "Zero-dependency local OpenAI-compatible bridge for Google Gemini Interactions API per-user quota (PKCE + DPoP OAuth)",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "login": "node src/cli.mjs login",
+    "status": "node src/cli.mjs status",
+    "test:live": "node src/cli.mjs test",
+    "test:all": "node src/cli.mjs test --all",
+    "test": "node --test test/proxy.test.mjs",
+    "start": "node src/server.mjs"
+  }
+}
