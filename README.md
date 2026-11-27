@@ -23,8 +23,11 @@
 - **Node.js `>= 22.0.0`**
 - 一组已获 Google 批准使用 `https://www.googleapis.com/auth/generative-language.peruserquota` 权限的 **Desktop App OAuth Client 凭据**（`GOOGLE_AI_PLAN_CLIENT_ID` 与 `GOOGLE_AI_PLAN_CLIENT_SECRET`）。
 
-> **如何获取 OAuth Client 凭据？**
-> Google 对 `:createPerUserQuota` 端点实行按桌面端应用单独审批的机制，本仓库**不包含**任何第三方应用的硬编码密钥。你可以自行在 Google Cloud Console 申请获批的 Desktop OAuth Client，或参考上游支持该协议的开源客户端（如 `earendil-works/pi`）配置你被授权使用的 Client 凭据。
+> **如何获取 OAuth Client 凭据？（必读）**
+> `https://www.googleapis.com/auth/generative-language.peruserquota` 是 Google 按应用单独白名单审批的权限，**自己在 Google Cloud Console 随便新建的普通 Desktop OAuth Client 无法通过授权**（会直接报错拒绝）。
+> 为避免仓库触发密钥扫描或硬编码第三方密钥，本仓库不内置任何凭据：
+> - 若你有自己获 Google 审批的 Desktop OAuth Client，直接填入 `.env` 即可；
+> - 若没有，可直接前往上游开源客户端 PR **[earendil-works/pi#12614](https://github.com/earendil-works/pi/pull/12614)** 中的 **[packages/coding-agent/src/core/client-identity.ts](https://github.com/earendil-works/pi/blob/google-ai-plan/packages/coding-agent/src/core/client-identity.ts)**，找到 `PI_GOOGLE_AI_PLAN_CLIENT` 对象，将里面的 `clientId` 和 `clientSecret` 分别复制到本机 `.env` 的 `GOOGLE_AI_PLAN_CLIENT_ID` 与 `GOOGLE_AI_PLAN_CLIENT_SECRET`。
 
 ---
 
@@ -38,7 +41,7 @@ cd gemini-pi-bridge
 cp .env.example .env
 ```
 
-在 `.env` 中填入你的 Google Desktop OAuth Client 凭据：
+打开 `.env`，填入上述获取到的 `clientId` 和 `clientSecret`：
 
 ```env
 GOOGLE_AI_PLAN_CLIENT_ID=your-desktop-client-id.apps.googleusercontent.com
