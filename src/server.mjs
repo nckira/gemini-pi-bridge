@@ -456,7 +456,7 @@ export function createProxyServer({
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
 	const port = Number(process.env.PORT) || 8789;
-	const host = "127.0.0.1";
+	const host = process.env.HOST || "127.0.0.1";
 	const server = createProxyServer();
 	server.listen(port, host, () => {
 		console.log(`Google AI Plan OpenAI 兼容反代已启动: http://${host}:${port}/v1`);

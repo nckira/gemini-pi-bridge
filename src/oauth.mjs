@@ -159,22 +159,30 @@ function accessExpiry(body) {
 	return Date.now() + Number(body.expires_in ?? 3599) * 1000;
 }
 
-function openBrowserUrl(url) {
+function trySpawn(cmd, args, opts) {
 	try {
-		if (process.platform === "win32") {
-			spawn("powershell.exe", ["-NoProfile", "-Command", "Start-Process $env:OPEN_URL"], {
-				stdio: "ignore",
-				detached: true,
-				windowsHide: true,
-				env: { ...process.env, OPEN_URL: url },
-			}).unref();
-		} else if (process.platform === "darwin") {
-			spawn("open", [url], { stdio: "ignore", detached: true }).unref();
-		} else {
-			spawn("xdg-open", [url], { stdio: "ignore", detached: true }).unref();
-		}
+		const child = spawn(cmd, args, opts);
+		child.on("error", () => {});
+		child.unref();
 	} catch {
 		// User can always copy the printed URL manually.
+	}
+}
+
+function openBrowserUrl(url) {
+	if (process.platform === "win32") {
+		trySpawn("powershell.exe", ["-NoProfile", "-Command", "Start-Process $env:OPEN_URL"], {
+			stdio: "ignore",
+			detached: true,
+			windowsHide: true,
+			env: { ...process.env, OPEN_URL: url },
+		});
+	} else if (process.platform === "darwin") {
+		trySpawn("open", [url], { stdio: "ignore", detached: true });
+	} else if (process.platform === "android" || process.env.TERMUX_VERSION) {
+		trySpawn("termux-open-url", [url], { stdio: "ignore", detached: true });
+	} else {
+		trySpawn("xdg-open", [url], { stdio: "ignore", detached: true });
 	}
 }
 

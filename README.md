@@ -90,6 +90,21 @@ npm start
 
 默认监听：`http://127.0.0.1:8789/v1`
 
+### 安卓 Termux（免电脑运行）
+
+本工具无任何原生依赖，直接在安卓 Termux 上也能跑通：
+
+```bash
+pkg update && pkg install -y nodejs git
+git clone https://github.com/nckira/gemini-pi-bridge.git
+cd gemini-pi-bridge
+cp .env.example .env && nano .env   # 填入上文中的 clientId 与 clientSecret
+npm run login                       # 授权后可直接在手机浏览器或粘回回调地址完成登录
+npm start
+```
+
+> 若 Termux 未自动拉起手机浏览器（例如未安装 `termux-api`），直接长按复制终端里打印出的登录链接到手机浏览器打开即可；授权跳转后如回调 `127.0.0.1` 失败，把浏览器地址栏的最终完整 URL 复制粘回 Termux 回车一样能完成登录。
+
 ---
 
 ## 接入酒馆（SillyTavern / AgyTavern）
@@ -99,9 +114,11 @@ npm start
 | 配置项 | 填写内容 |
 | :--- | :--- |
 | **API 类型** | Chat Completion → Custom (OpenAI-compatible) |
-| **Endpoint / Base URL** | `http://127.0.0.1:8789/v1` |
+| **Endpoint / Base URL** | `http://127.0.0.1:8789/v1`（若酒馆跑在局域网另一台设备上，设 `HOST=你的局域网IP` 后填 `http://你的局域网IP:8789/v1`） |
 | **API Key** | 任意非空字符（若设置了 `PROXY_API_KEY` 则填对应值） |
 | **模型名称** | `gemini-4-hydrogen` / `gemini-4-neon` / `gemini-4-carbon` / `gemini-3.5-flash-lite` |
+
+> **酒馆防截断 / 思考预算提醒**：Gemini 4 的思考 token 会计入 `max_output_tokens`，建议将酒馆的「最大回复长度 / Max Response」设在 **4096 或以上（推荐 8192+）**，否则思考过程可能吃光上限导致正文返回为空；高尺度创作场景建议搭配开启酒馆工具抗截断。
 
 ### 模型与思考等级说明
 
@@ -143,7 +160,8 @@ $env:THINKING_FORMAT="think_tags"; npm start
 | :--- | :--- | :--- |
 | `GOOGLE_AI_PLAN_CLIENT_ID` | *(必填)* | Google Desktop App OAuth Client ID |
 | `GOOGLE_AI_PLAN_CLIENT_SECRET` | *(必填)* | Google Desktop App OAuth Client Secret |
-| `PORT` | `8789` | 本地监听端口（固定绑定 `127.0.0.1`） |
+| `HOST` | `127.0.0.1` | 监听地址；酒馆跑在局域网其他机器时可改为本机局域网 IP |
+| `PORT` | `8789` | 监听端口 |
 | `PROXY_API_KEY` | *(空)* | 可选；设置后客户端需携带匹配的 `Bearer` Token 或 `x-api-key` |
 | `THINKING_FORMAT` | `reasoning_content` | 可选 `reasoning_content` 或 `think_tags` |
 | `PASS_SAMPLING_PARAMS` | `0` | 设为 `1` 时透传 `temperature` / `top_p`（默认遵循上游不透传） |
