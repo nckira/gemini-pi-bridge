@@ -8,7 +8,7 @@ import {
 	classifyInteractionsError,
 	convertOpenAiToInteractions,
 } from "../src/interactions.mjs";
-import { createDpopKey, createDpopProof, getClientConfig, TOKEN_URL } from "../src/oauth.mjs";
+import { CLIENT_PRESETS, createDpopKey, createDpopProof, getClientConfig, getPresetById, TOKEN_URL } from "../src/oauth.mjs";
 import { createProxyServer } from "../src/server.mjs";
 
 test("DPoP key and proof follow RFC 9449 and Google P-256 requirements", async () => {
@@ -312,9 +312,10 @@ test("proxy server end-to-end: /v1/models, streaming, non-streaming, and 403 pas
 	}
 });
 
-test("getClientConfig validates missing credentials and loadDotEnv respects existing env", () => {
+test("getClientConfig resolves presets, custom overrides, and loadDotEnv respects existing env", () => {
 	const prevId = process.env.GOOGLE_AI_PLAN_CLIENT_ID;
 	const prevSecret = process.env.GOOGLE_AI_PLAN_CLIENT_SECRET;
+	const prevPreset = process.env.CLIENT_PRESET;
 	const prevCustom = process.env.GEMINI_PI_BRIDGE_TEST_VAR;
 	const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "gemini-pi-bridge-"));
 	const envFile = path.join(tmpDir, ".env");
@@ -322,11 +323,21 @@ test("getClientConfig validates missing credentials and loadDotEnv respects exis
 	try {
 		delete process.env.GOOGLE_AI_PLAN_CLIENT_ID;
 		delete process.env.GOOGLE_AI_PLAN_CLIENT_SECRET;
-		assert.throws(() => getClientConfig(), /GOOGLE_AI_PLAN_CLIENT_ID/);
+		delete process.env.CLIENT_PRESET;
+
+		assert.equal(getClientConfig().preset, "openclaw");
+		assert.equal(getClientConfig("opencode").preset, "opencode");
+		assert.equal(getClientConfig({ preset: "pi" }).preset, "pi");
+		assert.equal(getPresetById("1")?.id, "openclaw");
+		assert.equal(getPresetById("2")?.id, "opencode");
+		assert.equal(getPresetById("3")?.id, "pi");
+		assert.equal(CLIENT_PRESETS.length, 3);
+		assert.throws(() => getClientConfig("unknown-client"), /Unknown Google OAuth client preset/);
 
 		assert.deepEqual(getClientConfig({ clientId: "cid", clientSecret: "csec" }), {
 			clientId: "cid",
 			clientSecret: "csec",
+			preset: "custom",
 		});
 
 		fs.writeFileSync(
@@ -343,6 +354,8 @@ test("getClientConfig validates missing credentials and loadDotEnv respects exis
 		else process.env.GOOGLE_AI_PLAN_CLIENT_ID = prevId;
 		if (prevSecret === undefined) delete process.env.GOOGLE_AI_PLAN_CLIENT_SECRET;
 		else process.env.GOOGLE_AI_PLAN_CLIENT_SECRET = prevSecret;
+		if (prevPreset === undefined) delete process.env.CLIENT_PRESET;
+		else process.env.CLIENT_PRESET = prevPreset;
 		if (prevCustom === undefined) delete process.env.GEMINI_PI_BRIDGE_TEST_VAR;
 		else process.env.GEMINI_PI_BRIDGE_TEST_VAR = prevCustom;
 		fs.rmSync(tmpDir, { recursive: true, force: true });

@@ -21,19 +21,78 @@ const SIGN_IN_AGAIN = "Google AI Plan 登录凭据已失效或过期，请重新
 
 const encoder = new TextEncoder();
 
+export const CLIENT_PRESETS = [
+	{
+		id: "openclaw",
+		name: "OpenClaw (龙虾)",
+		description: "2026-12 最新合并，推荐首选",
+		clientId: "627614795142-8cahe9iqbo1i08bqtjap2dap8gtd1p2f.apps.googleusercontent.com",
+		clientSecret: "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",
+	},
+	{
+		id: "opencode",
+		name: "OpenCode",
+		description: "2026-12 最新合并",
+		clientId: "680186431664-n77kagmc2shlutibutg718vdv027dpl1.apps.googleusercontent.com",
+		clientSecret: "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",
+	},
+	{
+		id: "pi",
+		name: "Pi",
+		description: "早期测试通道（未过公开验证，新号可能受限）",
+		clientId: "1023131902207-qip7ip8p3hl0hi4cptjkv2dkigkt03om.apps.googleusercontent.com",
+		clientSecret: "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",
+	},
+];
+
+export function getPresetById(idOrIndex) {
+	if (!idOrIndex) return undefined;
+	const key = String(idOrIndex).trim().toLowerCase();
+	if (/^[1-9]\d*$/.test(key)) {
+		return CLIENT_PRESETS[Number(key) - 1];
+	}
+	return CLIENT_PRESETS.find((p) => p.id === key);
+}
+
 export function getDefaultAuthPath() {
 	return process.env.AUTH_FILE ? path.resolve(process.env.AUTH_FILE) : path.join(PROJECT_ROOT, "auth.json");
 }
 
 export function getClientConfig(override) {
-	const clientId = override?.clientId || process.env.GOOGLE_AI_PLAN_CLIENT_ID;
-	const clientSecret = override?.clientSecret || process.env.GOOGLE_AI_PLAN_CLIENT_SECRET;
-	if (!clientId || !clientSecret) {
-		throw new Error(
-			"Missing GOOGLE_AI_PLAN_CLIENT_ID or GOOGLE_AI_PLAN_CLIENT_SECRET. Copy .env.example to .env and fill in your Google Desktop OAuth client credentials.",
-		);
+	if (typeof override === "string") {
+		const preset = getPresetById(override);
+		if (!preset) {
+			throw new Error(`Unknown Google OAuth client preset "${override}". Supported: ${CLIENT_PRESETS.map((p) => p.id).join(", ")}`);
+		}
+		return { clientId: preset.clientId, clientSecret: preset.clientSecret, preset: preset.id };
 	}
-	return { clientId, clientSecret };
+	if (override?.clientId && override?.clientSecret) {
+		const matched = CLIENT_PRESETS.find((p) => p.clientId === override.clientId);
+		return { clientId: override.clientId, clientSecret: override.clientSecret, preset: override.preset ?? matched?.id ?? "custom" };
+	}
+	if (override?.preset) {
+		const preset = getPresetById(override.preset);
+		if (!preset) {
+			throw new Error(`Unknown Google OAuth client preset "${override.preset}". Supported: ${CLIENT_PRESETS.map((p) => p.id).join(", ")}`);
+		}
+		return { clientId: preset.clientId, clientSecret: preset.clientSecret, preset: preset.id };
+	}
+	const envPreset = process.env.CLIENT_PRESET;
+	if (envPreset) {
+		const preset = getPresetById(envPreset);
+		if (!preset) {
+			throw new Error(`Unknown CLIENT_PRESET "${envPreset}". Supported: ${CLIENT_PRESETS.map((p) => p.id).join(", ")}`);
+		}
+		return { clientId: preset.clientId, clientSecret: preset.clientSecret, preset: preset.id };
+	}
+	const envId = process.env.GOOGLE_AI_PLAN_CLIENT_ID;
+	const envSecret = process.env.GOOGLE_AI_PLAN_CLIENT_SECRET;
+	if (envId && envSecret) {
+		const matched = CLIENT_PRESETS.find((p) => p.clientId === envId);
+		return { clientId: envId, clientSecret: envSecret, preset: matched?.id ?? "custom" };
+	}
+	const fallback = CLIENT_PRESETS[0];
+	return { clientId: fallback.clientId, clientSecret: fallback.clientSecret, preset: fallback.id };
 }
 
 function base64url(bytes) {
@@ -190,8 +249,8 @@ function escapeHtml(text) {
 	return String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
-export async function loginWithGoogle({ authPath = getDefaultAuthPath(), client: clientOverride, openBrowser = true, fetchImpl = globalThis.fetch } = {}) {
-	const client = getClientConfig(clientOverride);
+export async function loginWithGoogle({ authPath = getDefaultAuthPath(), client: clientOverride, preset, openBrowser = true, fetchImpl = globalThis.fetch } = {}) {
+	const client = getClientConfig(clientOverride ?? (preset ? { preset } : undefined));
 	const { verifier, challenge } = await generatePkce();
 	const state = randomToken(32);
 	const nonce = randomToken(32);
@@ -230,6 +289,7 @@ export async function loginWithGoogle({ authPath = getDefaultAuthPath(), client:
 		const claims = checkIdToken(body.id_token, nonce, client.clientId);
 		const credential = {
 			type: "oauth",
+			clientPreset: client.preset,
 			access: body.access_token,
 			refresh: body.refresh_token,
 			expires: accessExpiry(body),
@@ -358,7 +418,8 @@ export async function loginWithGoogle({ authPath = getDefaultAuthPath(), client:
 }
 
 export async function refreshCredential(credential, { authPath = getDefaultAuthPath(), client: clientOverride, signal, fetchImpl = globalThis.fetch } = {}) {
-	const client = getClientConfig(clientOverride);
+	const presetFallback = credential?.clientPreset && credential.clientPreset !== "custom" ? { preset: credential.clientPreset } : undefined;
+	const client = getClientConfig(clientOverride ?? presetFallback);
 	if (!credential?.refresh) throw new Error(SIGN_IN_AGAIN);
 	const dpopKey = readDpopKey(credential);
 	const proof = {

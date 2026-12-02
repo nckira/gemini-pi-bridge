@@ -21,42 +21,33 @@
 ## 环境要求
 
 - **Node.js `>= 22.0.0`**
-- 一组已获 Google 批准使用 `https://www.googleapis.com/auth/generative-language.peruserquota` 权限的 **Desktop App OAuth Client 凭据**（`GOOGLE_AI_PLAN_CLIENT_ID` 与 `GOOGLE_AI_PLAN_CLIENT_SECRET`）。
-
-> **如何获取 OAuth Client 凭据？（必读）**
-> `https://www.googleapis.com/auth/generative-language.peruserquota` 是 Google 按应用单独白名单审批的权限，**自己在 Google Cloud Console 随便新建的普通 Desktop OAuth Client 无法通过授权**（会直接报错拒绝）。
-> 为避免仓库触发密钥扫描或硬编码第三方密钥，本仓库不内置任何凭据：
-> - 若你有自己获 Google 审批的 Desktop OAuth Client，直接填入 `.env` 即可；
-> - 若没有，可直接前往上游开源客户端 PR **[earendil-works/pi#12614](https://github.com/earendil-works/pi/pull/12614)** 中的 **[packages/coding-agent/src/core/client-identity.ts](https://github.com/earendil-works/pi/blob/google-ai-plan/packages/coding-agent/src/core/client-identity.ts)**，找到 `PI_GOOGLE_AI_PLAN_CLIENT` 对象，将里面的 `clientId` 和 `clientSecret` 分别复制到本机 `.env` 的 `GOOGLE_AI_PLAN_CLIENT_ID` 与 `GOOGLE_AI_PLAN_CLIENT_SECRET`。
+- 内置 3 组 Google 已审批通道预设（**OpenClaw 龙虾** / **OpenCode** / **Pi**），登录时交互选择即可，**无需手动配置 `.env`**（也支持在 `.env` 中填入自定义 Client 覆盖）。
 
 ---
 
 ## 快速开始
 
-### 1. 克隆仓库并配置 `.env`
+### 1. 克隆仓库
 
 ```bash
 git clone https://github.com/nckira/gemini-pi-bridge.git
 cd gemini-pi-bridge
-cp .env.example .env
 ```
 
-打开 `.env`，填入上述获取到的 `clientId` 和 `clientSecret`：
-
-```env
-GOOGLE_AI_PLAN_CLIENT_ID=your-desktop-client-id.apps.googleusercontent.com
-GOOGLE_AI_PLAN_CLIENT_SECRET=your-desktop-client-secret
-```
-
-### 2. 登录 Google 账号
+### 2. 选择通道并登录 Google 账号
 
 ```bash
 npm run login
 ```
 
-终端会自动拉起默认浏览器完成 Google 授权，并在项目根目录生成本地凭据文件 `auth.json`（`.gitignore` 已忽略，切勿提交或泄露）。
+终端会列出 3 个通道供你选择：
+1. **OpenClaw (龙虾)**（默认推荐）
+2. **OpenCode**
+3. **Pi**（早期通道，未过公开验证时新号可能撞 100 人上限）
 
-你可以随时查看凭据状态：
+也可以直接传参跳过菜单，例如 `node src/cli.mjs login opencode`。选完后会自动拉起默认浏览器完成 Google 授权，并在项目根目录生成本地凭据文件 `auth.json`（`.gitignore` 已忽略，切勿提交或泄露）。
+
+你可以随时查看凭据状态与绑定通道：
 
 ```bash
 npm run status
@@ -98,8 +89,7 @@ npm start
 pkg update && pkg install -y nodejs git
 git clone https://github.com/nckira/gemini-pi-bridge.git
 cd gemini-pi-bridge
-cp .env.example .env && nano .env   # 填入上文中的 clientId 与 clientSecret
-npm run login                       # 授权后可直接在手机浏览器或粘回回调地址完成登录
+npm run login                       # 交互选择 OpenClaw / OpenCode / Pi 通道登录
 npm start
 ```
 
@@ -158,8 +148,9 @@ $env:THINKING_FORMAT="think_tags"; npm start
 
 | 变量名 | 默认值 | 说明 |
 | :--- | :--- | :--- |
-| `GOOGLE_AI_PLAN_CLIENT_ID` | *(必填)* | Google Desktop App OAuth Client ID |
-| `GOOGLE_AI_PLAN_CLIENT_SECRET` | *(必填)* | Google Desktop App OAuth Client Secret |
+| `CLIENT_PRESET` | `openclaw` | 可选默认通道：`openclaw` / `opencode` / `pi` |
+| `GOOGLE_AI_PLAN_CLIENT_ID` | *(可选)* | 自定义 Google Desktop App OAuth Client ID（覆盖预设） |
+| `GOOGLE_AI_PLAN_CLIENT_SECRET` | *(可选)* | 自定义 Google Desktop App OAuth Client Secret（覆盖预设） |
 | `HOST` | `127.0.0.1` | 监听地址；酒馆跑在局域网其他机器时可改为本机局域网 IP |
 | `PORT` | `8789` | 监听端口 |
 | `PROXY_API_KEY` | *(空)* | 可选；设置后客户端需携带匹配的 `Bearer` Token 或 `x-api-key` |
